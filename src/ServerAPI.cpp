@@ -3,14 +3,10 @@
 #include <Geode/Geode.hpp>
 #include "ServerAPI.hpp"
 #include "../include/ServerAPIEvents.hpp"
-#include "Geode/cocos/support/zip_support/ZipUtils.h"
-#include "PlatformOffsets.hpp"
 #include "VoidCast.hpp"
 
 using namespace ServerAPIEvents;
 using namespace geode::prelude;
-
-constexpr int REQUIRED_GD_VERSION = 22081; // we should put this somewhere else probably
 
 const StringMap<ServerAPITrust::TrustLevel> ServerAPI::m_trustedModsLUT = {
     {"lblazen.gdps_hub", ServerAPITrust::TrustLevel::HighlyTrusted},
@@ -111,20 +107,14 @@ std::string ServerAPI::getSecondaryUrl() {
 }
 
 void ServerAPI::init() {
-    m_amazon = evaluateAmazon();
-    static_assert(GEODE_COMP_GD_VERSION == REQUIRED_GD_VERSION, "Unsupported GD version");
-    static_assert(IS_SUPPORTED_PLATFORM, "Unsupported platform");
-
-    this->m_baseUrl = (char*)(geode::base::get() + (m_amazon ? BASE_URL_OFFSET_AMAZON : BASE_URL_OFFSET));
-    this->m_secondaryUrl = ZipUtils::base64URLDecode((char *)(geode::base::get() + (m_amazon ? SECONDARY_URL_OFFSET_AMAZON : SECONDARY_URL_OFFSET)));
+    // GD's built-in servers. They are the same on every platform and every GD 2.2 version, so they are
+    // written here instead of being read from fixed offsets of the game binary: those offsets changed
+    // with every GD update and are not known for 2.2091.
+    // (with the trailing slash, so "<base>getGJLevels21.php" is replaced by "<server>getGJLevels21.php")
+    m_amazon = false;
+    this->m_baseUrl = "https://www.boomlings.com/database/";
+    this->m_secondaryUrl = "http://www.boomlings.com/database/";
     m_cache = ServerCache::none();
-
-    // Trims endpoint off of URL.
-    if (this->m_baseUrl.size() > 36)
-        this->m_baseUrl = this->m_baseUrl.substr(0, 35);
-    
-    if (this->m_secondaryUrl.size() > 35)
-        this->m_secondaryUrl = this->m_secondaryUrl.substr(0, 34);
 
     // Overrides web requests to base servers from other mods (Requires them to have a cookie __SERVERAPI_OVERRIDE_URL=1)
     m_webRequestInterceptor = web::WebRequestInterceptEvent().listen([](web::WebRequest& req) noexcept -> ListenerResult {
